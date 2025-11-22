@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Asia Seismic Monitor</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css" />
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            color: #fff;
+            min-height: 100vh;
+        }
+
+        .header {
+            background: rgba(0, 0, 0, 0.4);
+            backdrop-filter: blur(20px);
+            padding: 25px 20px;
+            border-bottom: 2px solid rgba(255, 107, 107, 0.3);
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+        }
+
+        .header h1 {
+            font-size: 2.8em;
+            text-align: center;
+            margin-bottom: 8px;
+            background: linear-gradient(135deg, #ff6b6b, #feca57, #ff6b6b);
+            background-size: 200% 200%;
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            animation: gradient 3s ease infinite;
+            font-weight: 700;
+            letter-spacing: -1px;
+        }
+
+        @keyframes gradient {
+            0%, 100% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+        }
+
+        .subtitle {
+            text-align: center;
+            font-size: 0.95em;
+            color: #bbb;
+            margin-bottom: 20px;
+            font-weight: 300;
+        }
+
+        .status {
+            display: flex;
+            justify-content: center;
+            gap: 25px;
+            flex-wrap: wrap;
+        }
+
+        .status-item {
+            background: linear-gradient(135deg, rgba(255, 107, 107, 0.15), rgba(254, 202, 87, 0.15));
+            padding: 12px 24px;
+            border-radius: 25px;
+            font-size: 0.9em;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            transition: all 0.3s;
+        }
+
+        .status-item:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(255, 107, 107, 0.3);
+        }
+
+        .live-indicator {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            background: #2ecc71;
+            border-radius: 50%;
+            margin-right: 8px;
+            animation: pulse 2s infinite;
+            box-shadow: 0 0 10px #2ecc71;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.4; transform: scale(1.1); }
+        }
+
+        .container {
+            display: grid;
+            grid-template-columns: 1fr 520px;
+            gap: 20px;
+            padding: 20px;
+            max-width: 1900px;
+            margin: 0 auto;
+        }
+
+        .map-section {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .controls {
+            background: rgba(0, 0, 0, 0.4);
+            backdrop-filter: blur(20px);
+            padding: 20px;
+            border-radius: 15px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .control-btn {
+            flex: 1;
+            min-width: 180px;
+            padding: 12px 20px;
+            border: none;
+            border-radius: 10px;
+            background: rgba(255, 255, 255, 0.1);
+            color: #fff;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-size: 0.95em;
+            border: 1px solid transparent;
+        }
+
+        .control-btn:hover {
+            background: rgba(255, 255, 255, 0.15);
+            transform: translateY(-2px);
+        }
+
+        .control-btn.active {
+            background: linear-gradient(135deg, #ff6b6b, #feca57);
+            color: #000;
+            font-weight: 600;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            box-shadow: 0 5px 15px rgba(255, 107, 107, 0.4);
+        }
+
+        #map {
+            height: 600px;
+            border-radius: 20px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            overflow: hidden;
+        }
+
+        .sidebar {
+            background: rgba(0, 0, 0, 0.4);
+            backdrop-filter: blur(20px);
+            border-radius: 20px;
+            padding: 25px;
+            max-height: 750px;
+            overflow-y: auto;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6);
+        }
+
+        .sidebar h2 {
+            margin-bottom: 20px;
+            font-size: 1.6em;
+            text-align: center;
+            background: linear-gradient(135deg, #ff6b6b, #feca57);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            font-weight: 700;
+        }
+
+        .filters {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+            margin-bottom: 25px;
+        }
+
+        .filter-btn {
+            padding: 12px;
+            border: none;
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.1);
+            color: #fff;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-size: 0.9em;
+            border: 1px solid transparent;
+            font-weight: 500;
+        }
+
+        .filter-btn.active {
+            background: linear-gradient(135deg, #feca57, #ff6b6b);
+            color: #000;
+            font-weight: 700;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            box-shadow: 0 4px 12px rgba(254, 202, 87, 0.4);
+            transform: scale(1.05);
+        }
+
+        .filter-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+            transform: translateY(-2px);
+        }
+
+        .earthquake-card {
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.05));
+            padding: 20px;
+            border-radius: 15px;
+            margin-bottom: 15px;
+            border-left: 5px solid;
+            transition: all 0.3s;
+            cursor: pointer;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+        }
+
+        .earthquake-card:hover {
+            transform: translateX(8px) scale(1.02);
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.08));
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.4);
+        }
+
+        .mag-location {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 15px;
+        }
+
+        .magnitude {
+            font-size: 2.8em;
+            font-weight: 800;
+            line-height: 1;
+            text-shadow: 0 2px 10px currentColor;
+        }
+
+        .location {
+            font-size: 1.15em;
+            font-weight: 600;
+            margin-bottom: 12px;
+            line-height: 1.4;
+            color: #fff;
+        }
+
+        .info-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-top: 12px;
+            font-size: 0.9em;
+        }
+
+        .info-item {
+            background: rgba(0, 0, 0, 0.4);
+            padding: 10px;
+            border-radius: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .info-label {
+            color: #aaa;
+            font-size: 0.8em;
+            margin-bottom: 4px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            font-weight: 600;
+        }
+
+        .info-value {
+            color: #fff;
+            font-weight: 600;
+            font-size: 0.95em;
+        }
+
+        .time-ago {
+            text-align: center;
+            margin-top: 12px;
+            padding: 10px;
+            background: rgba(72, 219, 251, 0.15);
+            border-radius: 8px;
+            color: #48dbfb;
+            font-size: 0.9em;
+            font-weight: 600;
+            border: 1px solid rgba(72, 219, 251, 0.3);
+        }
+
+        .legend {
+            background: rgba(0, 0, 0, 0.6);
+            backdrop-filter: blur(20px);
+            padding: 18px;
+            border-radius: 15px;
+            margin-bottom: 15px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .legend-item {
+            display: inline-flex;
+            align-items: center;
+            margin-right: 20px;
+            margin-bottom: 10px;
+            font-size: 0.9em;
+        }
+
+        .legend-color {
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            margin-right: 10px;
+            box-shadow: 0 2px 8px currentColor;
+        }
+
+        .risk-info {
+            background: rgba(231, 76, 60, 0.15);
+            border: 2px solid rgba(231, 76, 60, 0.5);
+            padding: 15px;
+            border-radius: 12px;
+            margin-top: 15px;
+            font-size: 0.9em;
+        }
+
+        .risk-info h4 {
+            color: #ff6b6b;
+            margin-bottom: 8px;
+            font-size: 1.1em;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px 20px;
+            font-size: 1.2em;
+            color: #feca57;
+            font-weight: 500;
+        }
+
+        @media (max-width: 1200px) {
+            .container {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        ::-webkit-scrollbar {
+            width: 10px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 10px;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: linear-gradient(135deg, #ff6b6b, #feca57);
+            border-radius: 10px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: linear-gradient(135deg, #feca57, #ff6b6b);
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🌏 Asia Seismic Monitor</h1>
+        <div class="subtitle">Real-time earthquake tracking with tectonic analysis · Developed by Asif Reza</div>
+        <div class="status">
+            <div class="status-item">
+                <span class="live-indicator"></span>
+                <span>Live Updates Every 30s</span>
+            </div>
+            <div class="status-item" id="update-time">🕐 Connecting...</div>
+            <div class="status-item" id="earthquake-count">📊 Earthquakes: 0</div>
+        </div>
+    </div>
+
+    <div class="container">
+        <div class="map-section">
+            <div class="controls">
+                <button class="control-btn" id="platesBtn" onclick="togglePlates()">🌐 Show Tectonic Plates</button>
+                <button class="control-btn" id="zonesBtn" onclick="toggleZones()">⚠️ Show Risk Zones</button>
+                <button class="control-btn" onclick="fetchEarthquakes()">🔄 Refresh Now</button>
+            </div>
+
+            <div class="legend">
+                <strong style="margin-right: 20px; font-size: 1.05em;">🎯 Magnitude Scale:</strong>
+                <div class="legend-item">
+                    <div class="legend-color" style="background: #8b0000;"></div>
+                    <span><strong>7.0+</strong> Great</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background: #e74c3c;"></div>
+                    <span><strong>6.0-6.9</strong> Major</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background: #e67e22;"></div>
+                    <span><strong>5.0-5.9</strong> Moderate</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background: #f39c12;"></div>
+                    <span><strong>4.0-4.9</strong> Light</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background: #95a5a6;"></div>
+                    <span><strong>2.5+</strong> Minor</span>
+                </div>
+            </div>
+
+            <div id="map"></div>
+
+            <div class="risk-info">
+                <h4>🚨 Bangladesh Seismic Risk Assessment</h4>
+                <p><strong>Risk Level:</strong> Moderate to High</p>
+                <p><strong>Active Zones:</strong> Cox's Bazar, Chittagong Hill Tracts, Sylhet region</p>
+                <p><strong>Nearby Plates:</strong> Indian Plate (moving north), Eurasian Plate, Burma Microplate</p>
+                <p><strong>Last Major Event:</strong> Cox's Bazar recorded seismic activity regularly due to proximity to subduction zone</p>
+            </div>
+        </div>
+        
+        <div class="sidebar">
+            <h2>📍 Recent Earthquakes</h2>
+            <div class="filters">
+                <button class="filter-btn active" data-mag="all">All</button>
+                <button class="filter-btn" data-mag="2.5">2.5+</button>
+                <button class="filter-btn" data-mag="4.0">4.0+</button>
+                <button class="filter-btn" data-mag="5.0">5.0+</button>
+            </div>
+            <div id="earthquake-list" class="loading">🔍 Loading earthquake data...</div>
+        </div>
+    </div>
+
+    <script>
+        let map, platesLayer, zonesLayer;
+        let earthquakes = [];
+        let markers = [];
+        let currentFilter = 'all';
+        let showPlates = false, showZones = false;
+
+        const ASIA_BOUNDS = { north: 55, south: -10, east: 150, west: 60 };
+
+        function initMap() {
+            map = L.map('map').setView([23.8103, 90.4125], 6);
+            
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '© OpenStreetMap',
+                maxZoom: 18
+            }).addTo(map);
+
+            platesLayer = L.layerGroup();
+            zonesLayer = L.layerGroup();
+            drawPlates();
+            drawZones();
+        }
+
+        function drawPlates() {
+            const plateBoundaries = [
+                { coords: [[28, 85], [25, 88], [22, 92], [20, 95], [15, 98]], name: "Indian-Eurasian Collision" },
+                { coords: [[22, 92], [20, 95], [18, 98], [15, 100], [10, 105]], name: "Burma Plate" },
+                { coords: [[10, 95], [5, 98], [0, 102], [-5, 105], [-10, 110]], name: "Sunda Trench" }
+            ];
+
+            plateBoundaries.forEach(boundary => {
+                L.polyline(boundary.coords, {
+                    color: '#ff6b6b',
+                    weight: 4,
+                    opacity: 0.8,
+                    dashArray: '10, 10',
+                    className: 'plate-boundary'
+                }).bindPopup(`<strong>${boundary.name}</strong>`).addTo(platesLayer);
+            });
+
+            const plateLabels = [
+                { pos: [30, 80], name: "Eurasian Plate" },
+                { pos: [15, 75], name: "Indian Plate" },
+                { pos: [15, 95], name: "Burma Microplate" }
+            ];
+
+            plateLabels.forEach(plate => {
+                L.marker(plate.pos, {
+                    icon: L.divIcon({
+                        className: 'plate-label',
+                        html: `<div style="background: rgba(0,0,0,0.7); color: #feca57; padding: 5px 10px; border-radius: 5px; font-weight: bold; font-size: 11px;">${plate.name}</div>`
+                    })
+                }).addTo(platesLayer);
+            });
+        }
+
+        function drawZones() {
+            const riskZones = [
+                { center: [22.3569, 91.7832], radius: 100000, name: "Cox's Bazar High Risk", risk: "high" },
+                { center: [22.3569, 92.2], radius: 80000, name: "Chittagong Hills", risk: "high" },
+                { center: [24.8949, 91.8687], radius: 70000, name: "Sylhet Zone", risk: "moderate" },
+                { center: [23.8103, 90.4125], radius: 60000, name: "Dhaka Region", risk: "moderate" }
+            ];
+
+            riskZones.forEach(zone => {
+                const color = zone.risk === 'high' ? '#e74c3c' : '#f39c12';
+                L.circle(zone.center, {
+                    radius: zone.radius,
+                    color: color,
+                    fillColor: color,
+                    fillOpacity: 0.2,
+                    weight: 2,
+                    opacity: 0.6
+                }).bindPopup(`<strong>${zone.name}</strong><br>Risk: ${zone.risk.toUpperCase()}`).addTo(zonesLayer);
+            });
+        }
+
+        function togglePlates() {
+            showPlates = !showPlates;
+            const btn = document.getElementById('platesBtn');
+            if (showPlates) {
+                platesLayer.addTo(map);
+                btn.classList.add('active');
+                btn.textContent = '🌐 Hide Tectonic Plates';
+            } else {
+                map.removeLayer(platesLayer);
+                btn.classList.remove('active');
+                btn.textContent = '🌐 Show Tectonic Plates';
+            }
+        }
+
+        function toggleZones() {
+            showZones = !showZones;
+            const btn = document.getElementById('zonesBtn');
+            if (showZones) {
+                zonesLayer.addTo(map);
+                btn.classList.add('active');
+                btn.textContent = '⚠️ Hide Risk Zones';
+            } else {
+                map.removeLayer(zonesLayer);
+                btn.classList.remove('active');
+                btn.textContent = '⚠️ Show Risk Zones';
+            }
+        }
+
+        function isInAsia(lat, lon) {
+            return lat >= ASIA_BOUNDS.south && lat <= ASIA_BOUNDS.north && 
+                   lon >= ASIA_BOUNDS.west && lon <= ASIA_BOUNDS.east;
+        }
+
+        function getMagnitudeColor(mag) {
+            if (mag >= 7.0) return '#8b0000';
+            if (mag >= 6.0) return '#e74c3c';
+            if (mag >= 5.0) return '#e67e22';
+            if (mag >= 4.0) return '#f39c12';
+            return '#95a5a6';
+        }
+
+        async function fetchEarthquakes() {
+            try {
+                const response = await fetch('https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_day.geojson');
+                
+                if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+                
+                const data = await response.json();
+                
+                const allQuakes = data.features.map(feature => ({
+                    magnitude: feature.properties.mag || 0,
+                    location: feature.properties.place || 'Unknown Location',
+                    time: new Date(feature.properties.time),
+                    coordinates: [feature.geometry.coordinates[1], feature.geometry.coordinates[0]],
+                    depth: feature.geometry.coordinates[2] || 0,
+                    url: feature.properties.url,
+                    id: feature.id
+                }));
+
+                earthquakes = allQuakes.filter(eq => 
+                    isInAsia(eq.coordinates[0], eq.coordinates[1])
+                ).sort((a, b) => b.time - a.time);
+
+                updateMap();
+                updateList();
+                updateStats();
+            } catch (error) {
+                console.error('Error:', error);
+                document.getElementById('earthquake-list').innerHTML = 
+                    '<div class="loading">⚠️ Connection error. Retrying...</div>';
+            }
+        }
+
+        function updateMap() {
+            markers.forEach(marker => map.removeLayer(marker));
+            markers = [];
+
+            const filtered = filterEarthquakes();
+            
+            filtered.forEach(eq => {
+                const color = getMagnitudeColor(eq.magnitude);
+                
+                const marker = L.circleMarker(eq.coordinates, {
+                    radius: Math.max(eq.magnitude * 4, 8),
+                    fillColor: color,
+                    color: '#fff',
+                    weight: 2,
+                    opacity: 1,
+                    fillOpacity: 0.85
+                }).addTo(map);
+
+                const popupContent = `
+                    <div style="color: #000; min-width: 240px; padding: 5px;">
+                        <strong style="font-size: 1.4em; color: ${color};">M ${eq.magnitude.toFixed(1)}</strong><br><br>
+                        <strong>📍 Location:</strong> ${eq.location}<br>
+                        <strong>⬇️ Depth:</strong> ${eq.depth.toFixed(1)} km<br>
+                        <strong>🕐 Time:</strong> ${eq.time.toLocaleString()}<br><br>
+                        <a href="${eq.url}" target="_blank" style="color: #0066cc; font-weight: bold;">View USGS Details →</a>
+                    </div>
+                `;
+                
+                marker.bindPopup(popupContent);
+                markers.push(marker);
+            });
+        }
+
+        function filterEarthquakes() {
+            if (currentFilter === 'all') return earthquakes;
+            const minMag = parseFloat(currentFilter);
+            return earthquakes.filter(eq => eq.magnitude >= minMag);
+        }
+
+        function updateList() {
+            const filtered = filterEarthquakes();
+            const listContainer = document.getElementById('earthquake-list');
+            
+            if (filtered.length === 0) {
+                listContainer.innerHTML = '<div class="loading">No earthquakes match your filter criteria</div>';
+                return;
+            }
+
+            listContainer.innerHTML = filtered.slice(0, 30).map(eq => {
+                const color = getMagnitudeColor(eq.magnitude);
+                return `
+                <div class="earthquake-card" style="border-left-color: ${color}" onclick="focusEarthquake(${eq.coordinates[0]}, ${eq.coordinates[1]})">
+                    <div class="mag-location">
+                        <div class="magnitude" style="color: ${color}">M${eq.magnitude.toFixed(1)}</div>
+                    </div>
+                    <div class="location">📍 ${eq.location}</div>
+                    
+                    <div class="info-grid">
+                        <div class="info-item">
+                            <div class="info-label">🗓️ Date</div>
+                            <div class="info-value">${eq.time.toLocaleDateString()}</div>
+                        </div>
+                        <div class="info-item">
+                            <div class="info-label">🕐 Time</div>
+                            <div class="info-value">${eq.time.toLocaleTimeString()}</div>
+                        </div>
+                        <div class="info-item">
+                            <div class="info-label">⬇️ Depth</div>
+                            <div class="info-value">${eq.depth.toFixed(1)} km</div>
+                        </div>
+                        <div class="info-item">
+                            <div class="info-label">🌍 Coordinates</div>
+                            <div class="info-value">${eq.coordinates[0].toFixed(2)}°, ${eq.coordinates[1].toFixed(2)}°</div>
+                        </div>
+                    </div>
+                    
+                    <div class="time-ago">⏱️ ${formatTimeAgo(eq.time)}</div>
+                </div>
+            `}).join('');
+        }
+
+        function updateStats() {
+            const filtered = filterEarthquakes();
+            document.getElementById('earthquake-count').textContent = `📊 Earthquakes: ${filtered.length}`;
+            document.getElementById('update-time').textContent = `🕐 Updated: ${new Date().toLocaleTimeString()}`;
+        }
+
+        function formatTimeAgo(date) {
+            const seconds = Math.floor((new Date() - date) / 1000);
+            
+            if (seconds < 60) return 'Just now';
+            if (seconds < 3600) return `${Math.floor(seconds / 60)} minutes ago`;
+            if (seconds < 86400) return `${Math.floor(seconds / 3600)} hours ago`;
+            const days = Math.floor(seconds / 86400);
+            return `${days} day${days > 1 ? 's' : ''} ago`;
+        }
+
+        function focusEarthquake(lat, lng) {
+            map.setView([lat, lng], 10);
+            
+            markers.forEach(marker => {
+                const markerLatLng = marker.getLatLng();
+                if (Math.abs(markerLatLng.lat - lat) < 0.01 && Math.abs(markerLatLng.lng - lng) < 0.01) {
+                    marker.openPopup();
+                }
+            });
+        }
+
+        document.querySelectorAll('.filter-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+                this.classList.add('active');
+                currentFilter = this.dataset.mag;
+                updateMap();
+                updateList();
+                updateStats();
+            });
+        });
+
+        initMap();
+        fetchEarthquakes();
+        setInterval(fetchEarthquakes, 30000);
+    </script>
+</body>
+</html>
